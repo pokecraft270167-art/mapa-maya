@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Mapa interactivo · Lenguas de México</title>
+  <!-- Leaflet CSS -->
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""
+  />
+  <style>
+    :root{--bg:#0b1220;--card:#111827;--muted:#94a3b8;--accent:#22c55e}
+    html,body{height:100%;margin:0;background:var(--bg);font-family:system-ui,-apple-system,Segoe UI,Roboto,Inter,Arial}
+    .wrap{display:grid;grid-template-rows:auto 1fr; height:100%}
+    header{display:flex;gap:1rem;align-items:center; padding:12px 16px; background:var(--card); color:#e5e7eb; box-shadow:0 2px 8px rgba(0,0,0,.25)}
+    header h1{font-size:18px; margin:0; font-weight:700}
+    header .sub{font-size:12px; color:var(--muted)}
+    #map{height:100%; width:100%}
+    .panel{position:absolute; z-index:1000; top:16px; right:16px; width:min(360px, 92vw); background:#0f172a; color:#e5e7eb; border-radius:14px; box-shadow:0 10px 30px rgba(0,0,0,.45); overflow:hidden}
+    .panel header{display:flex; justify-content:space-between; align-items:center; padding:10px 12px; background:#0b1220}
+    .panel header h2{font-size:14px; margin:0}
+    .panel .body{padding:12px}
+    .panel label{display:block; font-size:12px; color:var(--muted); margin-bottom:6px}
+    .select{width:100%; background:#0b1220; border:1px solid #1f2937; color:#e5e7eb; border-radius:10px; padding:10px}
+    .legend{display:flex; gap:8px; align-items:center; font-size:12px; color:#cbd5e1; margin-top:10px}
+    .dot{width:10px; height:10px; border-radius:50%}
+    .dot.total{background:#22c55e}
+    .dot.variant{background:#38bdf8}
+    footer.note{position:absolute; left:16px; bottom:10px; z-index:800; color:#94a3b8; font-size:11px; background:rgba(15,23,42,.75); padding:6px 8px; border-radius:8px}
+    a{color:#93c5fd}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>Lenguas indígenas de México — Mapa interactivo</h1>
+        <div class="sub">Localización geográfica de variantes · Población hablante actual</div>
+      </div>
+    </header>
+    <div id="map"></div>
+  </div>
+
+  <div class="panel" id="infoPanel" role="dialog" aria-label="Panel de información">
+    <header>
+      <h2>Explorar lengua</h2>
+    </header>
+    <div class="body">
+      <label for="languageSelect">Selecciona una lengua</label>
+      <select id="languageSelect" class="select"></select>
+      <div class="legend">
+        <span class="dot total"></span> Total estimado · 
+        <span class="dot variant"></span> Variante / núcleo
+      </div>
+      <p style="font-size:12px; color:#a3a3a3; line-height:1.4; margin-top:10px">
+        Consejo: haz clic en los puntos para ver el nombre de la variante, municipio/estado y población estimada. Puedes incrustar este mapa en <em>Genially</em> con un iFrame.
+      </p>
+    </div>
+  </div>
+
+  <footer class="note">Datos de demostración. Sustituye poblaciones por las cifras más recientes de INEGI/INALI/UNESCO según tu necesidad.</footer>
+
+  <!-- Leaflet JS -->
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin=""
+  ></script>
+  <script>
+    // ======== CONFIGURA AQUÍ TUS DATOS ========
+    // Estructura esperada:
+    // languages = {
+    //   "Nombre de lengua": {
+    //     total: 0, // población hablante total (número)
+    //     color: "#22c55e", // color del marcador total (opcional)
+    //     variants: [
+    //       { name: "Variante X", place: "Municipio, Estado", pop: 0, lat: 0, lng: 0 },
+    //       ...
+    //     ]
+    //   }
+    // }
+
+    const languages = {
+      "Maya yucateco": {
+        total: 800000, // EJEMPLO: reemplaza con tu cifra vigente
+        variants: [
+          { name: "Yucateco central", place: "Valladolid, Yucatán", pop: 260000, lat: 20.689, lng: -88.201 },
+          { name: "Zona oriente", place: "Felipe Carrillo Puerto, Q. Roo", pop: 210000, lat: 19.577, lng: -88.045 },
+          { name: "Zona poniente", place: "Mérida, Yucatán", pop: 190000, lat: 20.967, lng: -89.592 },
+          { name: "Campeche", place: "Hopelchén, Campeche", pop: 140000, lat: 19.746, lng: -90.342 }
+        ]
+      },
+      "Náhuatl": {
+        total: 1600000, // EJEMPLO: reemplaza con tu cifra vigente
+        variants: [
+          { name: "Náhuatl huasteca", place: "Huejutla, Hidalgo", pop: 350000, lat: 21.141, lng: -98.419 },
+          { name: "Náhuatl central", place: "Puebla/Tlaxcala", pop: 550000, lat: 19.040, lng: -98.206 },
+          { name: "Náhuatl de Guerrero", place: "Chilapa, Guerrero", pop: 220000, lat: 17.560, lng: -99.181 },
+          { name: "Náhuatl de Veracruz", place: "Zongolica, Veracruz", pop: 180000, lat: 18.667, lng: -97.000 },
+          { name: "Náhuatl de Morelos", place: "Cuautla, Morelos", pop: 120000, lat: 18.810, lng: -98.954 }
+        ]
+      },
+      "Mixteco": {
+        total: 500000,
+        variants: [
+          { name: "Mixteco de la Montaña", place: "Tlapa, Guerrero", pop: 180000, lat: 17.549, lng: -98.560 },
+          { name: "Mixteco de la Mixteca Alta", place: "Tlaxiaco, Oaxaca", pop: 160000, lat: 17.269, lng: -97.681 },
+          { name: "Mixteco de la Costa", place: "Jamiltepec, Oaxaca", pop: 90000, lat: 16.280, lng: -97.820 },
+          { name: "Mixteco de la Mixteca Baja", place: "Huajuapan, Oaxaca", pop: 70000, lat: 17.807, lng: -97.782 }
+        ]
+      }
+    };
+
+    // ========== MAPA ==========
+    const map = L.map('map', { zoomControl: true }).setView([22.5, -101.0], 5);
+
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 18,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+    }).addTo(map);
+
+    // Contenedores de capas para poder limpiar/redibujar
+    const layers = {
+      total: L.layerGroup().addTo(map),
+      variants: L.layerGroup().addTo(map)
+    };
+
+    // Iconos simples
+    const iconTotal = L.divIcon({
+      className: 'icon-total',
+      html: '<div style="background:#22c55e;width:14px;height:14px;border-radius:50%;border:2px solid #052e16"></div>',
+      iconSize: [18,18], iconAnchor: [9,9]
+    });
+    const iconVariant = L.divIcon({
+      className: 'icon-variant',
+      html: '<div style="background:#38bdf8;width:12px;height:12px;border-radius:50%;border:2px solid #0c4a6e"></div>',
+      iconSize: [16,16], iconAnchor: [8,8]
+    });
+
+    // Ajuste de vista a puntos mostrados
+    function fitToMarkers(group){
+      const b = L.featureGroup(group.getLayers()).getBounds();
+      if(b.isValid()) map.fitBounds(b.pad(0.2));
+    }
+
+    // Renderizar una lengua
+    function renderLanguage(langName){
+      // limpiar capas
+      layers.total.clearLayers();
+      layers.variants.clearLayers();
+
+      const lang = languages[langName];
+      if(!lang) return;
+
+      // Calcular centro promedio de variantes para colocar el marcador total
+      const avg = lang.variants.reduce((acc,v)=>({lat:acc.lat+v.lat, lng:acc.lng+v.lng}), {lat:0,lng:0});
+      avg.lat /= lang.variants.length; avg.lng /= lang.variants.length;
+
+      // Marcador total
+      const totalMarker = L.marker([avg.lat, avg.lng], { icon: iconTotal })
+        .bindPopup(`<b>${langName}</b><br/>Población hablante (estimada): <b>${lang.total.toLocaleString('es-MX')}</b>`);
+      layers.total.addLayer(totalMarker);
+
+      // Marcadores por variante
+      const variantMarkers = [];
+      lang.variants.forEach(v => {
+        const m = L.marker([v.lat, v.lng], { icon: iconVariant })
+          .bindPopup(`<b>${v.name}</b><br/>${v.place}<br/>Hablantes (estimado): <b>${(v.pop||0).toLocaleString('es-MX')}</b>`);
+        variantMarkers.push(m);
+        layers.variants.addLayer(m);
+      });
+
+      fitToMarkers(layers.variants);
+    }
+
+    // Poblar selector
+    const select = document.getElementById('languageSelect');
+    Object.keys(languages).forEach(k => {
+      const opt = document.createElement('option');
+      opt.value = k; opt.textContent = k; select.appendChild(opt);
+    });
+    select.addEventListener('change', e => renderLanguage(e.target.value));
+
+    // Render inicial
+    renderLanguage(Object.keys(languages)[0]);
+
+    // ======== UTILIDAD: Copiar iFrame ========
+    // Si necesitas incrustar este mapa, puedes alojar este HTML y usar:
+    // <iframe src="URL_DE_TU_ARCHIVO.html" width="100%" height="600" style="border:0"></iframe>
+  </script>
+</body>
+</html>
